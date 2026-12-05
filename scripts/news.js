@@ -4,7 +4,9 @@
  */
 
 const wait = (duration) =>
-  new Promise((resolve) => setTimeout(resolve, duration));
+  new Promise((resolve) => {
+    setTimeout(resolve, duration);
+  });
 
 function escapeJsSingleQuoted(str) {
   return String(str ?? '')
@@ -174,7 +176,10 @@ var news = {
     }
     const sourcesListSelectInnerListHtml = this.sources
       .map((value, index) => {
-        return `<a class="a" onclick="closenotice(); news.setSource(${index})" win12_title="${value.description}">${value.name}</a>`;
+        return (
+          `<a class="a" onclick="closenotice(); news.setSource(${index})" ` +
+          `win12_title="${value.description}">${value.name}</a>`
+        );
       })
       .join('\n');
     nts['widgets.news.source'].cnt = `
@@ -222,9 +227,12 @@ var news = {
         ? ` style="background: url('${safeBgUrl}') right;"`
         : '';
       const safeUrl = escapeJsSingleQuoted(getSafeHttpUrl(item.url));
+      const edgeAction =
+        `openapp('edge');window.setTimeout(()=>{` +
+        `apps.edge.newtab();apps.edge.goto('${safeUrl}');},300);`;
       const clickAction = isAlaric
         ? `news.openAlaricArticle(${itemIndex})`
-        : `openapp('edge');window.setTimeout(()=>{apps.edge.newtab();apps.edge.goto('${safeUrl}');},300);`;
+        : edgeAction;
       const safeTitle = await this.parseToHTMLString(item.title);
       return `
 <div class="card ${classList}"${bgStyle}>
@@ -252,7 +260,9 @@ var news = {
     let contentNewsHTML = '';
     for (let i = 0; i < contentNews.length; i += 2) {
       contentNewsHTML += `
-<div class="line">${contentNews[i]}${i + 1 < contentNews.length ? contentNews[i + 1] : ''}</div>`;
+<div class="line">${contentNews[i]}${
+        i + 1 < contentNews.length ? contentNews[i + 1] : ''
+      }</div>`;
       await wait(1);
     }
     contentEl.innerHTML = `
