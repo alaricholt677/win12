@@ -4,9 +4,7 @@
  */
 
 const wait = (duration) =>
-  new Promise((resolve) => {
-    setTimeout(resolve, duration);
-  });
+  new Promise((resolve) => setTimeout(resolve, duration));
 
 function escapeJsSingleQuoted(str) {
   return String(str ?? '')
