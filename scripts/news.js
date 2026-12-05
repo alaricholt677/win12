@@ -31,7 +31,9 @@ function getSafeCssUrl(rawUrl) {
   if (safeUrl === 'about:blank') {
     return '';
   }
-  return encodeURI(safeUrl).replace(/'/g, '%27').replace(/"/g, '%22');
+  return encodeURI(safeUrl)
+    .replace(/'/g, '%27')
+    .replace(/"/g, '%22');
 }
 
 var news = {
@@ -219,18 +221,22 @@ var news = {
       const bgStyle = safeBgUrl
         ? ` style="background: url('${safeBgUrl}') right;"`
         : '';
+      const safeUrl = escapeJsSingleQuoted(getSafeHttpUrl(item.url));
       const clickAction = isAlaric
         ? `news.openAlaricArticle(${itemIndex})`
-        : `openapp('edge');window.setTimeout(()=>{apps.edge.newtab();apps.edge.goto('${escapeJsSingleQuoted(getSafeHttpUrl(item.url))}');},300);`;
+        : `openapp('edge');window.setTimeout(()=>{apps.edge.newtab();apps.edge.goto('${safeUrl}');},300);`;
+      const safeTitle = await this.parseToHTMLString(item.title);
       return `
 <div class="card ${classList}"${bgStyle}>
-    <p class="tit">${await this.parseToHTMLString(item.title)}</p>
+    <p class="tit">${safeTitle}</p>
     <a class="a" onclick="${clickAction}">详细信息 &gt;</a>
 </div>
 `;
     };
     const topNews = items.shift();
-    const topNewsHTML = topNews ? await genCardHTML(topNews, 0, 'top-news') : '';
+    const topNewsHTML = topNews
+      ? await genCardHTML(topNews, 0, 'top-news')
+      : '';
     let contentNews = [''];
     for (let i = 0; i < items.length; i++) {
       const current = items[i];
