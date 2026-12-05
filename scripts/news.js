@@ -6,6 +6,34 @@
 const wait = (duration) =>
   new Promise((resolve) => setTimeout(resolve, duration));
 
+function escapeJsSingleQuoted(str) {
+  return String(str ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
+}
+
+function getSafeHttpUrl(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl ?? '').trim());
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+  } catch (_) {
+    // Ignore invalid URLs
+  }
+  return 'about:blank';
+}
+
+function getSafeCssUrl(rawUrl) {
+  const safeUrl = getSafeHttpUrl(rawUrl);
+  if (safeUrl === 'about:blank') {
+    return '';
+  }
+  return encodeURI(safeUrl).replace(/'/g, '%27').replace(/"/g, '%22');
+}
+
 var news = {
   sources: [
     {
@@ -27,7 +55,7 @@ var news = {
               title: value.title,
               author: value.author_name,
               category: value.category,
-              url: value.url,
+              url: getSafeHttpUrl(value.url),
               image: value.thumbnail_pic_s,
             };
           });
@@ -55,7 +83,7 @@ var news = {
             return {
               title: value.title,
               hint: value.hint,
-              url: value.url,
+              url: getSafeHttpUrl(value.url),
               image: value.image,
             };
           });
@@ -90,16 +118,16 @@ var news = {
           }
           return {
             status: 'success',
-            data: data.articles.map((article) => ({
+            data: data.articles.map((article, index) => ({
+              id: article.id ?? index,
               title: article.name || article.title || 'Untitled article',
               author: 'AlaricHolt677',
               category: Array.isArray(article.tags)
                 ? article.tags.join(', ')
                 : '',
               image: article.imageURL || article.image || '',
-              url:
-                'data:text/plain;charset=utf-8,' +
-                encodeURIComponent(article.content || ''),
+              url: getSafeHttpUrl(article.url),
+              content: String(article.content ?? ''),
             })),
           };
         } catch (error) {
@@ -113,6 +141,31 @@ var news = {
   ],
   setupExecuted: false,
   selectedSource: 0,
+  lastItems: [],
+  isAlaricSource() {
+    const current = this.sources[this.selectedSource];
+    return Boolean(current && current.name === 'AlaricHolt677 News');
+  },
+  openAlaricArticle(index) {
+    if (!this.isAlaricSource()) {
+      return;
+    }
+    const item = this.lastItems[index];
+    if (!item) {
+      return;
+    }
+    if (typeof this.onAlaricArticleOpen === 'function') {
+      this.onAlaricArticleOpen(item);
+      return;
+    }
+    if (item.url && item.url !== 'about:blank') {
+      openapp('edge');
+      window.setTimeout(() => {
+        apps.edge.newtab();
+        apps.edge.goto(item.url);
+      }, 300);
+    }
+  },
   setup() {
     if (this.setupExecuted) {
       return;
@@ -141,8 +194,10 @@ var news = {
     );
     this.setFullTip(false, true, '加载中');
     contentNewsEl.innerHTML = '';
+    const isAlaric = this.isAlaricSource();
     const data = await this.sources[this.selectedSource].getData();
     if (data.status !== 'success') {
+      this.lastItems = [];
       this.setFullTip(
         false,
         false,
@@ -157,21 +212,31 @@ var news = {
       );
       return;
     }
-    const genCardHTML = async (data, classList = '') => {
+    const items = Array.isArray(data.data) ? [...data.data] : [];
+    this.lastItems = items;
+    const genCardHTML = async (item, itemIndex, classList = '') => {
+      const safeBgUrl = getSafeCssUrl(item.image);
+      const bgStyle = safeBgUrl
+        ? ` style="background: url('${safeBgUrl}') right;"`
+        : '';
+      const clickAction = isAlaric
+        ? `news.openAlaricArticle(${itemIndex})`
+        : `openapp('edge');window.setTimeout(()=>{apps.edge.newtab();apps.edge.goto('${escapeJsSingleQuoted(getSafeHttpUrl(item.url))}');},300);`;
       return `
-<div class="card ${classList}" style="background: url(${data.image}) right;">
-    <p class="tit">${await this.parseToHTMLString(data.title)}</p>
-    <a class="a" onclick="openapp(\'edge\');window.setTimeout(() => {apps.edge.newtab();apps.edge.goto('${data.url}');}, 300);">详细信息 &gt;</a>
+<div class="card ${classList}"${bgStyle}>
+    <p class="tit">${await this.parseToHTMLString(item.title)}</p>
+    <a class="a" onclick="${clickAction}">详细信息 &gt;</a>
 </div>
 `;
     };
-    const topNews = data.data.shift();
-    const topNewsHTML = await genCardHTML(topNews, 'top-news');
+    const topNews = items.shift();
+    const topNewsHTML = topNews ? await genCardHTML(topNews, 0, 'top-news') : '';
     let contentNews = [''];
-    for (let i = 0; i < data.data.length; i++) {
-      const current = data.data[i];
+    for (let i = 0; i < items.length; i++) {
+      const current = items[i];
       const html = await genCardHTML(
         current,
+        i + 1,
         i % 2 == 0 ? 'card-left' : 'card-right',
       );
       contentNews.push(html);
